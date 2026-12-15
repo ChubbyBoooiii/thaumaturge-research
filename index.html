@@ -87,8 +87,8 @@ main{max-width:1240px;margin:auto;padding:8px 16px 40px}
         <h2>1. Note size</h2>
         <div class="row">
           <select id="size" aria-label="Note size">
-            <option value="2">Complexity 1: 19 hexes</option>
-            <option value="3" selected>Complexity 2: 37 hexes, 4 holes</option>
+            <option value="2" selected>Complexity 1: 19 hexes</option>
+            <option value="3">Complexity 2: 37 hexes, 4 holes</option>
             <option value="4">Complexity 3+: 61 hexes, 6 holes</option>
           </select>
           <button id="clear">Clear note</button>
@@ -191,7 +191,7 @@ const links=(a,b)=>LINK[a].has(b);
 
 // ---------- state ----------
 const KEY='tt-research-v1';
-let S={size:3,cells:{},known:{},pts:{},tool:'start',cur:'ignis'};
+let S={size:2,cells:{},known:{},pts:{},tool:'start',cur:'ignis'};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)S=Object.assign(S,s)}catch(e){}
 NAMES.forEach(k=>{if(S.known[k]===undefined)S.known[k]=true});
 let placed={};
@@ -420,13 +420,7 @@ document.querySelector('nav').addEventListener('click',e=>{const b=e.target.clos
   if(b.dataset.tab==='aspects')drawAsp()});
 
 document.getElementById('size').value=S.size;
-// open mid-use: a sample note like the one in the screenshot (Fabrico, Ignis, Metallum)
-if(!Object.keys(S.cells).length&&S.size===3){
-  S.cells={'-3,1':{t:'start',a:'fabrico'},'3,-2':{t:'start',a:'ignis'},'0,3':{t:'start',a:'metallum'},
-    '-1,-2':{t:'hole'},'1,0':{t:'hole'},'-2,2':{t:'hole'},'2,1':{t:'hole'}};window.__sample=1;
-}
 setTool(S.tool||'start');drawPal();draw();drawAsp();
-if(window.__sample)msg('Sample note loaded: clear it and mark your own.');
 }
 </script>
 </body>
