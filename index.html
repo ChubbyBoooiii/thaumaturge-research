@@ -230,7 +230,7 @@ main{max-width:1240px;margin:auto;padding:8px 16px 40px}
 .irow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px;padding:6px 0;border-top:1px solid var(--line);align-items:center}
 .irow small{color:var(--soft);display:block;font-size:13px}
 .afil{display:flex;flex-wrap:wrap;gap:3px;margin:8px 0}
-.afil button{padding:0;min-height:36px;min-width:36px;background:var(--parch);border-color:#b9a27c}
+.afil button{padding:0;min-height:36px;min-width:36px;background:var(--parch);border-color:#b9a27c;color:var(--pink);font-weight:500}
 .afil button.on{outline:3px solid var(--acc)}
 .afil img{width:24px;height:24px;image-rendering:pixelated}
 </style>
@@ -594,7 +594,7 @@ function search(N,V,size){
 }
 
 // ---------- item aspects (mod folders) ----------
-let MOD=null,AF=null;
+let MOD=null,AF=[];
 function initItems(){
   const cnt={};for(const k in D.items){const ns=k.split(':')[0];cnt[ns]=(cnt[ns]||0)+1}
   const mods=Object.keys(cnt).sort((a,b)=>(a==='minecraft'?0:1)-(b==='minecraft'?0:1)||D.mods[a].localeCompare(D.mods[b]));
@@ -602,19 +602,19 @@ function initItems(){
   M.innerHTML=`<button data-m="" class="on"><span>All mods</span><small>${Object.keys(D.items).length}</small></button>`+mods.map(ns=>`<button data-m="${ns}"><span>${esc(D.mods[ns])}</span><small>${cnt[ns]}</small></button>`).join('');
   M.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;M.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');MOD=b.dataset.m||null;listItems()});
   const F=document.getElementById('afil');
-  F.innerHTML=NAMES.map(a=>`<button data-a="${a}" aria-label="${cap(a)}">${img(a)}</button>`).join('');
-  F.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;AF=AF===b.dataset.a?null:b.dataset.a;F.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.a===AF));listItems()});
+  F.innerHTML=NAMES.map(a=>`<button data-a="${a}" aria-label="${cap(a)}">${img(a)}</button>`).join('')+'<button data-a="_clear" hidden style="padding:0 12px">Clear</button>';
+  F.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;if(a==='_clear')AF=[];else AF=AF.includes(a)?AF.filter(x=>x!==a):[...AF,a];F.querySelectorAll('button[data-a]').forEach(x=>x.classList.toggle('on',AF.includes(x.dataset.a)));F.querySelector('[data-a=_clear]').hidden=!AF.length;listItems()});
   document.getElementById('iq').addEventListener('input',listItems);
   listItems();
 }
 function listItems(){
   const f=document.getElementById('iq').value.trim().toLowerCase();
   let ks=Object.keys(D.items).filter(k=>(!MOD||k.startsWith(MOD+':'))&&(!f||D.items[k][0].toLowerCase().includes(f)||k.includes(f)));
-  const ai=AF?D.asp.indexOf(AF):-1;
-  if(AF){ks=ks.filter(k=>D.items[k][1].some(([i])=>i===ai));const amt=k=>D.items[k][1].find(([i])=>i===ai)[1],tot=k=>D.items[k][1].reduce((s,[,n])=>s+n,0);const pur=k=>Math.round(amt(k)/tot(k)*100);ks.sort((a,b)=>pur(b)-pur(a)||(a.startsWith('minecraft:')?0:1)-(b.startsWith('minecraft:')?0:1)||amt(b)-amt(a)||D.items[a][0].localeCompare(D.items[b][0]))}
+  const ai=new Set(AF.map(a=>D.asp.indexOf(a)));
+  if(AF.length){ks=ks.filter(k=>{const has=new Set(D.items[k][1].map(([i])=>i));return [...ai].every(i=>has.has(i))});const amt=k=>D.items[k][1].reduce((s,[i,n])=>s+(ai.has(i)?n:0),0),tot=k=>D.items[k][1].reduce((s,[,n])=>s+n,0);const na=k=>D.items[k][1].length;ks.sort((a,b)=>na(a)-na(b)||(a.startsWith('minecraft:')?0:1)-(b.startsWith('minecraft:')?0:1)||amt(b)/tot(b)-amt(a)/tot(a)||amt(b)-amt(a)||D.items[a][0].localeCompare(D.items[b][0]))}
   else ks.sort((a,b)=>(a.startsWith('minecraft:')?0:1)-(b.startsWith('minecraft:')?0:1)||D.items[a][0].localeCompare(D.items[b][0]));
-  document.getElementById('iTitle').textContent=(MOD?D.mods[MOD]:'All mods')+(AF?' · '+cap(AF):'');
-  document.getElementById('iNote').textContent=ks.length+' items'+(AF?', purest first, Minecraft at the top of each':'')+(ks.length>300?' (showing 300; search to narrow it down)':'');
+  document.getElementById('iTitle').textContent=(MOD?D.mods[MOD]:'All mods')+(AF.length?' · '+AF.map(cap).join(' + '):'');
+  document.getElementById('iNote').textContent=ks.length+' items'+(AF.length?(AF.length>1?' with all of these':'')+', fewest aspects first, Minecraft at the top of each':'')+(ks.length>300?' (showing 300; search to narrow it down)':'');
   document.getElementById('ilist').innerHTML=ks.slice(0,300).map(k=>`<div class="irow"><span>${esc(D.items[k][0])}<small>${k}</small></span>${chips(iv(k))}</div>`).join('');
 }
 
