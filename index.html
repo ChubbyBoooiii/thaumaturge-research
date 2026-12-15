@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Thaumaturge research helper</title>
-<meta name="claude:search" content="A research note solver for the Minecraft mod Thaumaturge 1.1.1. Mark the hex grid's holes and starting aspects and it fills in the fewest linked aspects to join them, plus a path finder between two aspects and a breakdown of every aspect's components. Parchment-styled hex grid with the mod's own aspect icons, like the classic Thaumcraft research helper.">
+<meta name="claude:search" content="A research note solver and crucible planner for the Minecraft mod Thaumaturge 1.1.1. Mark the hex grid's holes and starting aspects and it fills in the fewest linked aspects; pick a crucible recipe and it suggests items that supply its aspects with little or no waste; browse every item's aspects by mod. Parchment-styled hex grid with the mod's own aspect icons, like the classic Thaumcraft research helper.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -39,6 +39,8 @@ nav button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color
   <nav>
     <button data-tab="note" aria-pressed="true">Research note</button>
     <button data-tab="path" aria-pressed="false">Path finder</button>
+    <button data-tab="crucible" aria-pressed="false">Crucible planner</button>
+    <button data-tab="items" aria-pressed="false">Item aspects</button>
     <button data-tab="aspects" aria-pressed="false">Aspects</button>
   </nav>
 </header>
@@ -166,6 +168,84 @@ main{max-width:1240px;margin:auto;padding:8px 16px 40px}
 .topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
 .topbar input[type=search]{min-height:44px;font-size:16px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);flex:1 1 220px}
 </style>
+
+<style>
+.cp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:20px;align-items:start}
+@media(max-width:860px){.cp{grid-template-columns:minmax(0,1fr)}}
+.rlist{max-height:420px;overflow:auto;display:grid;gap:4px;margin-top:8px}
+.rlist button{display:flex;align-items:center;gap:8px;justify-content:flex-start;text-align:left;background:var(--panel)}
+.rlist button.on{outline:3px solid var(--acc);outline-offset:-3px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:2px;background:var(--parch);color:var(--pink);border-radius:6px;padding:1px 6px 1px 1px;font-size:14px;font-weight:500}
+.chip img{width:20px;height:20px;image-rendering:pixelated}
+.plan{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px}
+.plan h3{font-size:22px;margin-bottom:6px}
+.plan .zero{color:#2e7d32;font-weight:700}
+.plan .waste{color:#b3541e;font-weight:700}
+.it{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--line)}
+.it:first-of-type{border-top:0}
+.it b{font-size:18px;text-align:right}
+.it small{color:var(--soft);display:block}
+.x{min-height:36px;padding:0 10px;font-size:14px}
+.tgt{display:grid;gap:6px;margin-top:8px}
+.tgt .row select,.tgt .row input{flex:1 1 120px}
+#exList{margin-top:6px}
+</style>
+<section class="tab" id="tab-crucible">
+  <p class="muted" style="margin:0 0 12px">Item aspects and recipes come from my own modpack, so they only cover the mods I had installed (129 of them). Other packs may have different items, and modded items can have different aspect values.</p>
+  <div class="cp">
+    <div class="card">
+      <h2>What are you making?</h2>
+      <input type="search" id="rq" placeholder="Search crucible recipes" aria-label="Search crucible recipes" style="width:100%;min-height:44px;font-size:16px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel)">
+      <div class="rlist" id="rlist"><p class="muted">Loading item data…</p></div>
+      <details style="margin-top:10px"><summary>Or enter aspects yourself</summary>
+        <div class="tgt" id="custom"></div>
+        <div class="row" style="margin-top:6px"><button id="addRow">Add aspect</button><button class="go" id="useCustom">Plan these</button></div>
+      </details>
+    </div>
+    <div>
+      <div class="card">
+        <h2 id="cTitle">Pick a recipe</h2>
+        <div class="chips" id="cNeed"></div>
+        <div class="row" style="margin-top:10px">
+          <label class="row" style="gap:6px"><input type="checkbox" id="allMods" style="width:22px;height:22px">Use items from every mod (not just vanilla)</label>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <label class="row" style="gap:6px"><input type="checkbox" id="dirty" style="width:22px;height:22px">Allow items with other aspects (the extra becomes flux)</label>
+        </div>
+        <p class="muted" id="exList"></p>
+      </div>
+      <div id="plans"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.ia{display:grid;grid-template-columns:minmax(180px,260px) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:760px){.ia{grid-template-columns:minmax(0,1fr)}.mods{max-height:220px}}
+.mods{max-height:640px;overflow:auto;display:grid;gap:2px}
+.mods button{min-height:40px;justify-content:space-between;display:flex;align-items:center;text-align:left;border:0;background:none;padding:0 10px;border-radius:6px}
+.mods button.on{background:var(--ink);color:var(--bg)}
+.mods small{opacity:.7}
+.irow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px;padding:6px 0;border-top:1px solid var(--line);align-items:center}
+.irow small{color:var(--soft);display:block;font-size:13px}
+.afil{display:flex;flex-wrap:wrap;gap:3px;margin:8px 0}
+.afil button{padding:0;min-height:36px;min-width:36px;background:var(--parch);border-color:#b9a27c}
+.afil button.on{outline:3px solid var(--acc)}
+.afil img{width:24px;height:24px;image-rendering:pixelated}
+</style>
+<section class="tab" id="tab-items">
+  <p class="muted" style="margin:0 0 12px">Item aspects and recipes come from my own modpack, so they only cover the mods I had installed (129 of them). Other packs may have different items, and modded items can have different aspect values.</p>
+  <div class="topbar">
+    <input type="search" id="iq" placeholder="Search every item" aria-label="Search items">
+  </div>
+  <div class="afil" id="afil" aria-label="Filter by aspect"></div>
+  <div class="ia">
+    <div class="card mods" id="mods"><p class="muted">Loading…</p></div>
+    <div class="card"><h2 id="iTitle">Items</h2><p class="muted" id="iNote"></p><div id="ilist"></div></div>
+  </div>
+</section>
+
 <section class="tab" id="tab-aspects">
   <div class="topbar">
     <input type="search" id="q" placeholder="Search aspects" aria-label="Search aspects">
@@ -363,7 +443,7 @@ const pfA=document.getElementById('pfA'),pfB=document.getElementById('pfB');
 function picker(el,init){
   el.value=init;
   const lab=k=>`${img(k,'pic')}<span class="nm"><b>${cap(k)}</b><small>${A[k].d}</small></span>`;
-  const paint=()=>{el.querySelector('.cur').innerHTML=lab(el.value)};
+  const paint=()=>{el.querySelector('.cur').innerHTML=el.value?lab(el.value):'<span class="nm"><b>Pick an aspect</b></span>'};
   el.innerHTML=`<button type="button" class="cur" aria-haspopup="listbox"></button><div class="menu" role="listbox"><input type="search" placeholder="Search" aria-label="Search aspects"><div class="opts"></div></div>`;
   const menu=el.querySelector('.menu'),q=menu.querySelector('input'),box=menu.querySelector('.opts');
   const fill=()=>{const f=q.value.trim().toLowerCase();box.innerHTML=NAMES.filter(k=>!f||k.includes(f)||A[k].d.toLowerCase().includes(f)).map(k=>`<button type="button" data-a="${k}">${lab(k)}<em>${A[k].c.length?A[k].c.map(cap).join(' + '):'primal'}</em></button>`).join('')};
@@ -412,6 +492,131 @@ ag.addEventListener('change',e=>{const t=e.target;if(t.dataset.k){S.known[t.data
 document.getElementById('q').addEventListener('input',drawAsp);
 document.getElementById('allOn').addEventListener('click',()=>{NAMES.forEach(k=>S.known[k]=true);save();drawAsp()});
 document.getElementById('primOnly').addEventListener('click',()=>{NAMES.forEach(k=>S.known[k]=!A[k].c.length);save();drawAsp()});
+
+
+// ================= item data: crucible planner + item aspects =================
+let D=null;
+const chips=v=>'<span class="chips">'+v.map(([a,n])=>`<span class="chip">${img(a)}${n}</span>`).join('')+'</span>';
+const iv=k=>D.items[k][1].map(([i,n])=>[D.asp[i],n]);
+fetch('aspect-data.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{D=d;initCrucible();initItems()}).catch(()=>{
+  document.getElementById('rlist').innerHTML=document.getElementById('mods').innerHTML='<p class="muted">Couldn\'t load aspect-data.json. It needs to sit next to this page (on GitHub Pages, upload both files).</p>'});
+
+// ---------- crucible planner ----------
+const EXK='tt-crucible-ex';
+let EX=new Set(['minecraft:nether_star','minecraft:beacon','minecraft:totem_of_undying','minecraft:enchanted_golden_apple','minecraft:elytra','minecraft:dragon_egg','minecraft:dragon_head','minecraft:heavy_core','minecraft:conduit']);
+try{const e=JSON.parse(localStorage.getItem(EXK)||'null');if(e)EX=new Set(e)}catch(e){}
+let TGT=null,TNAME='';
+function initCrucible(){
+  D.recipes.forEach(r=>{if(r.name.includes('%s'))r.name=r.name.replace('%s',cap(Object.keys(r.asp)[0]||''))});D.recipes.sort((x,y)=>x.name.localeCompare(y.name));
+  const rq=document.getElementById('rq'),rl=document.getElementById('rlist');
+  const list=()=>{const f=rq.value.trim().toLowerCase();
+    rl.innerHTML=D.recipes.map((r,i)=>[r,i]).filter(([r])=>!f||r.name.toLowerCase().includes(f)||r.catName.toLowerCase().includes(f)||Object.keys(r.asp).some(a=>a.includes(f)))
+      .map(([r,i])=>`<button data-i="${i}"><span style="flex:1"><b>${esc(r.name)}</b>${r.n>1?' ×'+r.n:''}<small class="muted" style="display:block">catalyst: ${esc(catLabel(r.catName))}</small></span>${chips(Object.entries(r.asp))}</button>`).join('')||'<p class="muted">No recipe matches.</p>'};
+  rq.addEventListener('input',list);list();
+  rl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;rl.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+    const r=D.recipes[+b.dataset.i];TGT=r.asp;TNAME=r.name+' (catalyst: '+catLabel(r.catName)+')';plan()});
+  const cu=document.getElementById('custom');
+  const addRow=()=>{const d=document.createElement('div');d.className='row';d.innerHTML=`<div class="pick" style="flex:1 1 220px"></div><input type="number" min="1" placeholder="Amount" aria-label="Amount" style="flex:0 1 110px"><button class="x">✕</button>`;d.querySelector('.x').onclick=()=>d.remove();cu.appendChild(d);picker(d.querySelector('.pick'),'')};
+  addRow();
+  document.getElementById('addRow').onclick=()=>addRow();
+  document.getElementById('useCustom').onclick=()=>{const t={};cu.querySelectorAll('.row').forEach(r=>{const a=r.querySelector('.pick').value,n=+r.querySelector('input[type=number]').value;if(a&&n>0)t[a]=(t[a]||0)+n});if(!Object.keys(t).length)return;TGT=t;TNAME='Your aspects';plan()};
+  document.getElementById('allMods').onchange=plan;document.getElementById('dirty').onchange=plan;
+  document.getElementById('plans').addEventListener('click',e=>{const b=e.target.closest('[data-ex]');if(!b)return;const k=b.dataset.ex;EX.has(k)?EX.delete(k):EX.add(k);try{localStorage.setItem(EXK,JSON.stringify([...EX]))}catch(e){}plan()});
+  document.getElementById('exList').addEventListener('click',e=>{const b=e.target.closest('[data-ex]');if(!b)return;EX.delete(b.dataset.ex);try{localStorage.setItem(EXK,JSON.stringify([...EX]))}catch(e){}plan()});
+}
+function catLabel(c){if(!c.startsWith('#'))return c;const p=c.slice(1).split(':').pop().split('/');const seg=p.pop().replace(/_/g,' '),grp=(p.pop()||'').replace(/s$/,'');return 'any '+seg+(grp&&!seg.includes(grp)?' '+grp:'')}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function plan(){
+  if(!TGT||!D)return;
+  const keys=Object.keys(TGT),m=keys.length,KI={};keys.forEach((k,i)=>KI[k]=i);
+  document.getElementById('cTitle').textContent=TNAME;
+  document.getElementById('cNeed').innerHTML='Needs '+chips(Object.entries(TGT));
+  const ex=[...EX].filter(k=>D.items[k]);
+  document.getElementById('exList').innerHTML=ex.length?`<details><summary>Not using ${ex.length} item${ex.length>1?'s':''} (click one to use it again)</summary>`+ex.map(k=>`<button class="x" data-ex="${k}" title="Use it again">${esc(D.items[k][0])} ✕</button>`).join(' ')+'</details>':'';
+  const all=document.getElementById('allMods').checked,dirty=document.getElementById('dirty').checked;
+  // unique aspect vectors (on the target's aspects) + extra junk, with example items
+  const vecs=new Map();
+  for(const k in D.items){
+    if(EX.has(k)||(D.items[k][2]||0)>=99)continue;if(!all&&!k.startsWith('minecraft:'))continue;
+    const v=new Array(m).fill(0);let junk=0,useful=0;
+    for(const[i,n] of D.items[k][1]){const a=D.asp[i];if(a in KI){v[KI[a]]+=n;useful+=n}else junk+=n}
+    if(!useful||(junk&&!dirty))continue;
+    const key=v.join(',')+'|'+junk;let e=vecs.get(key);if(!e){e={v,junk,items:[]};vecs.set(key,e)}e.items.push(k);
+  }
+  const V=[...vecs.values()];
+  const dep=k=>D.items[k][2]||0;
+  V.forEach(e=>{e.items.sort((a,b)=>dep(a)-dep(b)||(a.startsWith('minecraft:')?0:1)-(b.startsWith('minecraft:')?0:1)||D.items[a][0].length-D.items[b][0].length);e.cost=1+dep(e.items[0])});
+  // collect waste-free plans for batches of 1..8, plus a couple of alternatives each
+  const found=[],seen=new Set();let firstOne=null;
+  for(let n=1;n<=8;n++){
+    const N=keys.map(k=>TGT[k]*n);let size=1;N.forEach(x=>size*=x+1);if(size>600000)break;
+    let pool=V.slice();
+    for(let alt=0;alt<3;alt++){
+      const r=search(N,pool,size);if(!r)break;
+      r.n=n;r.cost=r.pick.reduce((s,[e,c])=>s+e.cost*c,0);
+      if(n===1&&alt===0)firstOne=r;
+      if(r.waste||r.junk)break;
+      const sig=r.pick.map(([e,c])=>e.items[0]+'x'+(c/n)).sort().join('|');
+      if(!seen.has(sig)){seen.add(sig);found.push(r)}
+      // try again without the priciest item in this plan
+      const worst=r.pick.slice().sort((a,b)=>b[0].cost-a[0].cost)[0][0];pool=pool.filter(e=>e!==worst);
+    }
+  }
+  found.sort((a,b)=>(a.cost/a.n+0.15*a.n)-(b.cost/b.n+0.15*b.n));
+  const out=found.slice(0,4);
+  if(!out.length&&firstOne)out.push(firstOne);
+  const P=document.getElementById('plans');
+  if(!out.length){P.innerHTML='<div class="plan"><p>No mix of '+(all?'items':'vanilla items')+' covers this. Try ticking "every mod" or allowing other aspects.</p></div>';return}
+  const show=out;
+  P.innerHTML=(found.length>1?`<p class="muted" style="margin:10px 0 0">${found.length} waste-free mixes found. Simplest first: plain, uncrafted items rank above crafted ones.</p>`:'')+show.map((o,oi)=>{
+    const tot={};o.pick.forEach(([e,c])=>{e.v.forEach((x,i)=>{if(x)tot[keys[i]]=(tot[keys[i]]||0)+x*c})});
+    const over=keys.filter(k=>tot[k]>TGT[k]*o.n).map(k=>[k,tot[k]-TGT[k]*o.n]);
+    return `<div class="plan"><h3>${show.length>1?'Option '+(oi+1)+': ':''}make ${o.n}${o.n>1?' at once':''}</h3>
+      <p>${!o.waste&&!o.junk?'<span class="zero">Nothing wasted.</span>':`<span class="waste">Wastes ${o.waste+o.junk}</span>${over.length?': '+chips(over):''}${o.junk?' plus '+o.junk+' of other aspects':''}`} ${o.n>1?`Drop the catalyst in ${o.n} times.`:''}</p>
+      ${o.pick.map(([e,c])=>{const k=e.items[0],alt=e.items.slice(1,4).map(x=>esc(D.items[x][0]));
+        return `<div class="it"><b>${c}×</b><span>${esc(D.items[k][0])}${alt.length?`<small>or ${alt.join(', ')}${e.items.length>4?'…':''}</small>`:''}</span><span class="row" style="gap:6px">${chips(iv(k))}<button class="x" data-ex="${k}" title="Don't use this item">✕</button></span></div>`}).join('')}</div>`}).join('')
+    +'<p class="muted">Aspect values come from the pack\'s own aspect index (what the Thaumometer shows). "Simplest" is a guess from how many crafting steps an item takes. Click ✕ to rule an item out.</p>';
+}
+// Dijkstra over capped aspect totals: cost = waste*100 + items
+function search(N,V,size){
+  const m=N.length,mul=[];let s=1;for(let i=0;i<m;i++){mul.push(s);s*=N[i]+1}
+  const dist=new Float64Array(size).fill(Infinity),pv=new Int32Array(size).fill(-1),pe=new Int16Array(size).fill(-1),wst=new Int32Array(size),jk=new Int32Array(size);
+  const goal=size-1,h=[];dist[0]=0;push(h,[0,0]);
+  while(h.length){const[d,st]=pop(h);if(d>dist[st])continue;if(st===goal)break;
+    const cur=[];let r=st;for(let i=0;i<m;i++){cur.push(r%(N[i]+1));r=(r/(N[i]+1))|0}
+    for(let e=0;e<V.length;e++){const v=V[e].v;let ns=0,w=0,gain=0;
+      for(let i=0;i<m;i++){let x=cur[i]+v[i];if(x>N[i]){w+=x-N[i];x=N[i]}else gain+=v[i];ns+=x*mul[i]}
+      if(!gain)continue;const nd=d+(w+V[e].junk)*100+V[e].cost;
+      if(nd<dist[ns]){dist[ns]=nd;pv[ns]=st;pe[ns]=e;wst[ns]=wst[st]+w;jk[ns]=jk[st]+V[e].junk;push(h,[nd,ns])}}}
+  if(dist[goal]===Infinity)return null;
+  const cnt=new Map();let st=goal;while(st){cnt.set(pe[st],(cnt.get(pe[st])||0)+1);st=pv[st]}
+  return {waste:wst[goal],junk:jk[goal],pick:[...cnt].map(([e,c])=>[V[e],c]).sort((a,b)=>b[1]-a[1])};
+}
+
+// ---------- item aspects (mod folders) ----------
+let MOD=null,AF=null;
+function initItems(){
+  const cnt={};for(const k in D.items){const ns=k.split(':')[0];cnt[ns]=(cnt[ns]||0)+1}
+  const mods=Object.keys(cnt).sort((a,b)=>D.mods[a].localeCompare(D.mods[b]));
+  const M=document.getElementById('mods');
+  M.innerHTML=`<button data-m="" class="on"><span>All mods</span><small>${Object.keys(D.items).length}</small></button>`+mods.map(ns=>`<button data-m="${ns}"><span>${esc(D.mods[ns])}</span><small>${cnt[ns]}</small></button>`).join('');
+  M.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;M.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');MOD=b.dataset.m||null;listItems()});
+  const F=document.getElementById('afil');
+  F.innerHTML=NAMES.map(a=>`<button data-a="${a}" aria-label="${cap(a)}">${img(a)}</button>`).join('');
+  F.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;AF=AF===b.dataset.a?null:b.dataset.a;F.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.a===AF));listItems()});
+  document.getElementById('iq').addEventListener('input',listItems);
+  listItems();
+}
+function listItems(){
+  const f=document.getElementById('iq').value.trim().toLowerCase();
+  let ks=Object.keys(D.items).filter(k=>(!MOD||k.startsWith(MOD+':'))&&(!f||D.items[k][0].toLowerCase().includes(f)||k.includes(f)));
+  const ai=AF?D.asp.indexOf(AF):-1;
+  if(AF){ks=ks.filter(k=>D.items[k][1].some(([i])=>i===ai));const amt=k=>D.items[k][1].find(([i])=>i===ai)[1],tot=k=>D.items[k][1].reduce((s,[,n])=>s+n,0);ks.sort((a,b)=>amt(b)/tot(b)-amt(a)/tot(a)||amt(b)-amt(a))}
+  else ks.sort((a,b)=>D.items[a][0].localeCompare(D.items[b][0]));
+  document.getElementById('iTitle').textContent=(MOD?D.mods[MOD]:'All mods')+(AF?' · '+cap(AF):'');
+  document.getElementById('iNote').textContent=ks.length+' items'+(AF?', purest first':'')+(ks.length>300?' (showing 300; search to narrow it down)':'');
+  document.getElementById('ilist').innerHTML=ks.slice(0,300).map(k=>`<div class="irow"><span>${esc(D.items[k][0])}<small>${k}</small></span>${chips(iv(k))}</div>`).join('');
+}
 
 // ---------- tabs ----------
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
