@@ -597,7 +597,7 @@ function search(N,V,size){
 let MOD=null,AF=null;
 function initItems(){
   const cnt={};for(const k in D.items){const ns=k.split(':')[0];cnt[ns]=(cnt[ns]||0)+1}
-  const mods=Object.keys(cnt).sort((a,b)=>D.mods[a].localeCompare(D.mods[b]));
+  const mods=Object.keys(cnt).sort((a,b)=>(a==='minecraft'?0:1)-(b==='minecraft'?0:1)||D.mods[a].localeCompare(D.mods[b]));
   const M=document.getElementById('mods');
   M.innerHTML=`<button data-m="" class="on"><span>All mods</span><small>${Object.keys(D.items).length}</small></button>`+mods.map(ns=>`<button data-m="${ns}"><span>${esc(D.mods[ns])}</span><small>${cnt[ns]}</small></button>`).join('');
   M.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;M.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');MOD=b.dataset.m||null;listItems()});
@@ -612,7 +612,7 @@ function listItems(){
   let ks=Object.keys(D.items).filter(k=>(!MOD||k.startsWith(MOD+':'))&&(!f||D.items[k][0].toLowerCase().includes(f)||k.includes(f)));
   const ai=AF?D.asp.indexOf(AF):-1;
   if(AF){ks=ks.filter(k=>D.items[k][1].some(([i])=>i===ai));const amt=k=>D.items[k][1].find(([i])=>i===ai)[1],tot=k=>D.items[k][1].reduce((s,[,n])=>s+n,0);ks.sort((a,b)=>amt(b)/tot(b)-amt(a)/tot(a)||amt(b)-amt(a))}
-  else ks.sort((a,b)=>D.items[a][0].localeCompare(D.items[b][0]));
+  else ks.sort((a,b)=>(a.startsWith('minecraft:')?0:1)-(b.startsWith('minecraft:')?0:1)||D.items[a][0].localeCompare(D.items[b][0]));
   document.getElementById('iTitle').textContent=(MOD?D.mods[MOD]:'All mods')+(AF?' · '+cap(AF):'');
   document.getElementById('iNote').textContent=ks.length+' items'+(AF?', purest first':'')+(ks.length>300?' (showing 300; search to narrow it down)':'');
   document.getElementById('ilist').innerHTML=ks.slice(0,300).map(k=>`<div class="irow"><span>${esc(D.items[k][0])}<small>${k}</small></span>${chips(iv(k))}</div>`).join('');
