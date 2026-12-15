@@ -611,10 +611,10 @@ function listItems(){
   const f=document.getElementById('iq').value.trim().toLowerCase();
   let ks=Object.keys(D.items).filter(k=>(!MOD||k.startsWith(MOD+':'))&&(!f||D.items[k][0].toLowerCase().includes(f)||k.includes(f)));
   const ai=AF?D.asp.indexOf(AF):-1;
-  if(AF){ks=ks.filter(k=>D.items[k][1].some(([i])=>i===ai));const amt=k=>D.items[k][1].find(([i])=>i===ai)[1],tot=k=>D.items[k][1].reduce((s,[,n])=>s+n,0);ks.sort((a,b)=>amt(b)/tot(b)-amt(a)/tot(a)||amt(b)-amt(a))}
+  if(AF){ks=ks.filter(k=>D.items[k][1].some(([i])=>i===ai));const amt=k=>D.items[k][1].find(([i])=>i===ai)[1],tot=k=>D.items[k][1].reduce((s,[,n])=>s+n,0);const pur=k=>Math.round(amt(k)/tot(k)*100);ks.sort((a,b)=>pur(b)-pur(a)||(a.startsWith('minecraft:')?0:1)-(b.startsWith('minecraft:')?0:1)||amt(b)-amt(a)||D.items[a][0].localeCompare(D.items[b][0]))}
   else ks.sort((a,b)=>(a.startsWith('minecraft:')?0:1)-(b.startsWith('minecraft:')?0:1)||D.items[a][0].localeCompare(D.items[b][0]));
   document.getElementById('iTitle').textContent=(MOD?D.mods[MOD]:'All mods')+(AF?' · '+cap(AF):'');
-  document.getElementById('iNote').textContent=ks.length+' items'+(AF?', purest first':'')+(ks.length>300?' (showing 300; search to narrow it down)':'');
+  document.getElementById('iNote').textContent=ks.length+' items'+(AF?', purest first, Minecraft at the top of each':'')+(ks.length>300?' (showing 300; search to narrow it down)':'');
   document.getElementById('ilist').innerHTML=ks.slice(0,300).map(k=>`<div class="irow"><span>${esc(D.items[k][0])}<small>${k}</small></span>${chips(iv(k))}</div>`).join('');
 }
 
